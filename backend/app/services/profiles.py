@@ -97,6 +97,55 @@ class StudentProfileService:
         )
         return saved
 
+    async def get_preferences(self, user: CurrentUser) -> dict:
+        profile = await self.get_own(user)
+        preference = dict(profile.career_preference or {})
+        return {
+            "career_preference": {
+                key: value for key, value in preference.items() if not key.startswith("_")
+            },
+            "self_reflection": profile.self_reflection,
+            "preference_version": profile.preference_version,
+            "revision_note": preference.get("_revision_note"),
+        }
+
+    async def update_preferences(
+        self, user: CurrentUser, payload: dict, trace_id: str
+    ) -> dict:
+        profile = deepcopy(await self.get_own(user))
+        before = await self.get_preferences(user)
+        if "career_preference" in payload:
+            profile.career_preference = dict(payload["career_preference"] or {})
+        preference = dict(profile.career_preference or {})
+        preference["_revision_note"] = payload["revision_note"]
+        profile.career_preference = preference
+        if "self_reflection" in payload:
+            profile.self_reflection = payload["self_reflection"]
+        profile.preference_version = self._next_version(profile.preference_version)
+        profile.profile_version += 1
+        saved = await self.repository.save(profile)
+        after = await self.get_preferences(user)
+        await self.events.record(
+            event_type="AUDIT",
+            actor_id=saved.student_id,
+            actor_role=user.role_code,
+            module_code="M2",
+            action_code="PREFERENCE_UPDATE",
+            biz_type="student_profile",
+            biz_id=saved.student_id,
+            trace_id=trace_id,
+            before_data=before,
+            after_data=after,
+        )
+        return after
+
+    @staticmethod
+    def _next_version(version: str) -> str:
+        try:
+            return f"{int(version.split('.', 1)[0]) + 1}.0"
+        except (TypeError, ValueError):
+            return "1.0"
+
     @staticmethod
     def snapshot(profile: V1StudentProfileRecord) -> dict:
         data = asdict(profile)

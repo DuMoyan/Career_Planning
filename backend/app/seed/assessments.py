@@ -1,6 +1,7 @@
 from uuid import NAMESPACE_URL, uuid5
 
 from app.domain.assessment import ScaleDefinition, ScaleItem
+from app.repositories.assessment_v1 import ScaleSpec
 from app.repositories.assessments import AssessmentScale, AssessmentScaleItem
 
 
@@ -28,6 +29,29 @@ def build_demo_scales() -> list[AssessmentScale]:
             ),
             items_per_dimension=3,
         ),
+    ]
+
+
+def build_v1_scale_specs() -> list[ScaleSpec]:
+    return [
+        ScaleSpec(
+            scale_dict_id=2000 + index,
+            code=scale.kind.upper(),
+            name=scale.name,
+            kind=scale.kind,
+            version=scale.definition.version,
+            questions=tuple(
+                {
+                    "id": str(item.id),
+                    "dimension": item.dimension,
+                    "prompt": item.prompt,
+                    "options": [1, 2, 3, 4, 5],
+                }
+                for item in scale.items
+            ),
+            scoring_rule={"version": scale.definition.scoring_version, "method": "LIKERT"},
+        )
+        for index, scale in enumerate(build_demo_scales(), start=1)
     ]
 
 

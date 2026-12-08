@@ -5,6 +5,7 @@ from app.agents.planning_graph import PlanningGraph
 from app.core.security import hash_password
 from app.domain.access import Role
 from app.repositories.ai_runs import InMemoryAIRunRepository
+from app.repositories.assessment_v1 import InMemoryAssessmentV1Repository
 from app.repositories.assessments import InMemoryAssessmentRepository
 from app.repositories.audits import InMemoryAuditRepository
 from app.repositories.competencies import InMemoryCompetencyRepository
@@ -25,10 +26,11 @@ from app.repositories.targets import GoalRecord, InMemoryTargetRepository
 from app.repositories.tasks import InMemoryTaskRepository
 from app.repositories.users import InMemoryUserRepository, UserRecord
 from app.schemas.planning import PlanningContext, PlanningGap
-from app.seed.assessments import build_demo_scales
+from app.seed.assessments import build_demo_scales, build_v1_scale_specs
 from app.seed.targets import build_demo_targets
 from app.services.admin import AdminService
 from app.services.ai_runs import AIRunService
+from app.services.assessment_v1 import AssessmentV1Service
 from app.services.assessments import AssessmentService
 from app.services.auth import AuthService
 from app.services.competencies import CompetencyService
@@ -88,6 +90,9 @@ def configure_demo_services(app, settings) -> None:
     )
     app.state.assessment_service = AssessmentService(
         InMemoryAssessmentRepository(build_demo_scales())
+    )
+    app.state.assessment_v1_service = AssessmentV1Service(
+        InMemoryAssessmentV1Repository(build_v1_scale_specs()), events
     )
     competencies = InMemoryCompetencyRepository()
     app.state.competency_service = CompetencyService(competencies)

@@ -19,6 +19,7 @@ from app.models.assessment import AssessmentItemModel, AssessmentScaleModel
 from app.models.goal import CareerGoal
 from app.models.target import CareerTarget, CareerTargetRequirement
 from app.repositories.ai_runs import SqlAlchemyAIRunRepository
+from app.repositories.assessment_v1 import SqlAlchemyAssessmentV1Repository
 from app.repositories.assessments import SqlAlchemyAssessmentRepository
 from app.repositories.audits import SqlAlchemyAuditRepository
 from app.repositories.competencies import SqlAlchemyCompetencyRepository
@@ -43,6 +44,7 @@ from app.seed.assessments import build_demo_scales
 from app.seed.targets import build_demo_targets
 from app.services.admin import AdminService
 from app.services.ai_runs import AIRunService
+from app.services.assessment_v1 import AssessmentV1Service
 from app.services.assessments import AssessmentService
 from app.services.auth import AuthService
 from app.services.competencies import CompetencyService
@@ -94,6 +96,9 @@ async def configure_persistent_services(app, settings) -> None:
         app.state.mentor_relation_service = MentorRelationService(
             V1SqlAlchemyMentorRelationRepository(sessions),
             events,
+        )
+        app.state.assessment_v1_service = AssessmentV1Service(
+            SqlAlchemyAssessmentV1Repository(sessions), events
         )
     profiles = SqlAlchemyProfileRepository(sessions)
     app.state.profile_service = ProfileService(profiles)

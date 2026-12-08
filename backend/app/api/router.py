@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Request
 
+from app.api.v1.assessment_v1 import router as assessment_router
 from app.api.v1.audit_events import router as audit_events_router
 from app.api.v1.auth import new_router as auth_router
 from app.api.v1.mentor_relations import router as mentor_relations_router
@@ -13,6 +14,7 @@ api_router.include_router(users_router)
 api_router.include_router(profiles_router)
 api_router.include_router(mentor_relations_router)
 api_router.include_router(audit_events_router)
+api_router.include_router(assessment_router)
 
 
 @api_router.get("/health", response_model=Result[dict[str, str]])

@@ -11,6 +11,7 @@ from app.domain.access import Role
 from app.models.v1.identity import SysDict, SysUser
 from app.repositories.profiles import V1SqlAlchemyProfileRepository, V1StudentProfileRecord
 from app.repositories.users import UserRecord, V1SqlAlchemyUserRepository
+from app.seed.assessments import build_v1_scale_specs
 
 DEMO_PASSWORD = "Demo!2026"
 
@@ -114,6 +115,31 @@ async def seed_v1_database(session: AsyncSession) -> dict[str, int]:
                     sort_no=sort_no,
                     source_ref="内置开发种子",
                     version_no="1.0",
+                    is_current=True,
+                )
+            )
+    for sort_no, scale in enumerate(build_v1_scale_specs(), start=1):
+        existing = await session.scalar(
+            select(SysDict).where(
+                SysDict.dict_type == "SCALE",
+                SysDict.item_code == scale.code,
+                SysDict.version_no == scale.version,
+            )
+        )
+        if existing is None:
+            session.add(
+                SysDict(
+                    dict_type="SCALE",
+                    item_code=scale.code,
+                    item_name=scale.name,
+                    sort_no=sort_no,
+                    extra={
+                        "kind": scale.kind,
+                        "questions": list(scale.questions),
+                        "scoring_rule": scale.scoring_rule,
+                    },
+                    source_ref="内置开发量表",
+                    version_no=scale.version,
                     is_current=True,
                 )
             )
