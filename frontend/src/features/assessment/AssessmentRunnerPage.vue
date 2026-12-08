@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 
-import { http } from '../../app/http'
+import { api } from '../../app/http'
 
 const props = defineProps<{ scaleId: string }>()
 interface Item { id: string; dimension: string; prompt: string }
@@ -10,22 +10,25 @@ const items = ref<Item[]>([])
 const answers = reactive<Record<string, number>>({})
 const confirming = ref(false)
 const submitted = ref(false)
+const recordId = ref<number | null>(null)
 const progress = computed(() => `${Object.keys(answers).length} / ${items.value.length}`)
 
 async function load() {
-  const scaleRequest = http.get(`/assessments/scales/${props.scaleId}`)
-  const progressRequest = http.get(`/assessments/scales/${props.scaleId}/progress`)
-  const [scale, saved] = await Promise.all([scaleRequest, progressRequest])
-  name.value = scale.data.name
-  items.value = scale.data.items
-  Object.assign(answers, saved.data.answers)
+  const [scale, draft] = await Promise.all([
+    api.get(`/scales/${props.scaleId}`),
+    api.post('/assessments', { scale_dict_id: Number(props.scaleId) }),
+  ])
+  name.value = scale.data.data.name
+  items.value = scale.data.data.questions
+  recordId.value = draft.data.data.record_id
+  Object.assign(answers, draft.data.data.answers)
 }
 async function answer(id: string, value: number) {
   answers[id] = value
-  await http.put(`/assessments/scales/${props.scaleId}/progress`, { answers: { ...answers } })
+  await api.put(`/assessments/${recordId.value}/answers`, { answers: { ...answers } })
 }
 async function submit() {
-  await http.post(`/assessments/scales/${props.scaleId}/submit`, {}, { headers: { 'Idempotency-Key': crypto.randomUUID() } })
+  await api.post(`/assessments/${recordId.value}/submit`, {}, { headers: { 'Idempotency-Key': crypto.randomUUID() } })
   confirming.value = false
   submitted.value = true
 }

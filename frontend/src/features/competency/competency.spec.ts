@@ -1,13 +1,12 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { http } from '../../app/http'
+import { api } from '../../app/http'
 import CompetencyPage from './CompetencyPage.vue'
 
 describe('简历证据与能力画像', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
-    vi.spyOn(http, 'get').mockResolvedValue({ data: [] })
   })
 
   it('在上传前校验文件类型和 10MB 限制', async () => {
@@ -25,10 +24,11 @@ describe('简历证据与能力画像', () => {
   })
 
   it('允许编辑解析草稿，确认后才创建证据并更新画像', async () => {
-    vi.spyOn(http, 'post')
-      .mockResolvedValueOnce({ data: { id: 'resume-1', candidates: [{ competency_code: 'programming', description: 'Python 项目' }] } })
-      .mockResolvedValueOnce({ data: { id: 'evidence-1' } })
-      .mockResolvedValueOnce({ data: { id: 'profile-2', version: 2, dimensions: { programming: { level: 3, evidence_ids: ['evidence-1'] } } } })
+    vi.spyOn(api, 'post')
+      .mockResolvedValueOnce({ data: { data: { document_id: 1, parsed_items: [{ item_id: 'evidence-1', competency_code: 'programming', description: 'Python 项目' }] } } })
+      .mockResolvedValueOnce({ data: { data: { parse_status: 'CONFIRMED' } } })
+      .mockResolvedValueOnce({ data: { data: { profile_id: 2, version_no: 2, dimension_scores: { professional_knowledge: { score: 60 } } } } })
+    vi.spyOn(api, 'put').mockResolvedValue({ data: { data: { parse_status: 'PARSED' } } })
     const wrapper = mount(CompetencyPage)
     await flushPromises()
     const input = wrapper.get('input[type="file"]')

@@ -59,6 +59,10 @@ def _record(item) -> dict:
     }
 
 
+def _draft(item) -> dict:
+    return {**_record(item), "answers": item.answers}
+
+
 @router.get("/scales", response_model=Result[list[dict]])
 async def scales(request: Request, user: Annotated[CurrentUser, Depends(current_user)]):
     _student(user)
@@ -82,7 +86,7 @@ async def start_assessment(
     user: Annotated[CurrentUser, Depends(current_user)],
 ):
     return success(
-        _record(await _service(request).start(_student(user), payload.scale_dict_id)),
+        _draft(await _service(request).start(_student(user), payload.scale_dict_id)),
         request.state.trace_id,
     )
 
@@ -97,7 +101,7 @@ async def save_answers(
     item = await _service(request).save_answers(
         _student(user), record_id, payload.answers, request.state.trace_id
     )
-    return success(_record(item), request.state.trace_id)
+    return success(_draft(item), request.state.trace_id)
 
 
 @router.post("/assessments/{record_id}/submit", response_model=Result[dict])
