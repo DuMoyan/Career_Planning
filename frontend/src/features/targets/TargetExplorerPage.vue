@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
-import { api, http } from '../../app/http'
+import { api } from '../../app/http'
 import TargetComparePage from './TargetComparePage.vue'
 
 interface Target { target_id: number; target_name: string; category: string; source_name: string; verified_at: string; status: string }
@@ -24,12 +24,12 @@ async function compare() {
   if (!goal.value.target_id) goal.value.target_id = comparison.value[0]?.target_id || ''
 }
 async function createGoal() {
-  await http.post('/goals', {
+  await api.post('/goals', {
     target_id: goal.value.target_id,
-    deadline: goal.value.deadline,
+    target_date: goal.value.deadline,
     weekly_hours: Number(goal.value.weekly_hours),
-    constraints: goal.value.constraints.trim() || null,
-    primary: true,
+    constraints: goal.value.constraints.trim() ? { note: goal.value.constraints.trim() } : null,
+    is_primary: true,
   })
   goalSaved.value = true
 }

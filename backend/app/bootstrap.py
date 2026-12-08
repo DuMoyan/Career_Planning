@@ -15,6 +15,7 @@ from app.repositories.grants import (
     InMemoryGrantRepository,
     InMemoryMentorRelationRepository,
 )
+from app.repositories.planning_v1 import InMemoryPlanningV1Repository
 from app.repositories.plans import InMemoryPlanRepository
 from app.repositories.profiles import (
     InMemoryProfileRepository,
@@ -39,6 +40,7 @@ from app.services.competencies import CompetencyService
 from app.services.events import EventService
 from app.services.grants import GrantService, MentorRelationService
 from app.services.mentor import MentorService
+from app.services.planning_v1 import PlanningV1Service
 from app.services.plans import PlanService
 from app.services.profiles import ProfileService, StudentProfileService
 from app.services.reports import ReportService
@@ -114,10 +116,14 @@ def configure_demo_services(app, settings) -> None:
         events,
         settings.upload_max_bytes,
     )
+    target_v1_repository = InMemoryTargetV1Repository(build_v1_targets(), DEMO_SKILLS)
     app.state.target_v1_service = TargetV1Service(
-        InMemoryTargetV1Repository(build_v1_targets(), DEMO_SKILLS),
+        target_v1_repository,
         resume_v1_repository,
         events,
+    )
+    app.state.planning_v1_service = PlanningV1Service(
+        InMemoryPlanningV1Repository(), target_v1_repository, events
     )
     targets = InMemoryTargetRepository(build_demo_targets())
     app.state.target_service = TargetService(targets, competencies)

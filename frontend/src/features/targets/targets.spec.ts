@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { api, http } from '../../app/http'
+import { api } from '../../app/http'
 import TargetExplorerPage from './TargetExplorerPage.vue'
 
 const targets = [
@@ -37,7 +37,7 @@ describe('职业目标探索与比较', () => {
     vi.spyOn(api, 'get')
       .mockResolvedValueOnce({ data: { data: { items: targets } } })
       .mockResolvedValueOnce({ data: { data: targets } })
-    const post = vi.spyOn(http, 'post').mockResolvedValue({ data: { id: 'goal-1', primary: true } })
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: { goal_id: 1, is_primary: true } } })
     const wrapper = mount(TargetExplorerPage)
     await flushPromises()
     await wrapper.get('[data-test="select-1"]').setValue(true)
@@ -52,7 +52,7 @@ describe('职业目标探索与比较', () => {
     await flushPromises()
 
     expect(post).toHaveBeenLastCalledWith('/goals', {
-      target_id: 1, deadline: '2027-06-30', weekly_hours: 8, constraints: null, primary: true,
+      target_id: 1, target_date: '2027-06-30', weekly_hours: 8, constraints: null, is_primary: true,
     })
     expect(wrapper.text()).toContain('主目标已保存')
   })

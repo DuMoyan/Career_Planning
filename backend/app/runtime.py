@@ -30,6 +30,7 @@ from app.repositories.grants import (
     V1SqlAlchemyMentorRelationRepository,
 )
 from app.repositories.mentor_comments import SqlAlchemyMentorCommentRepository
+from app.repositories.planning_v1 import SqlAlchemyPlanningV1Repository
 from app.repositories.plans import SqlAlchemyPlanRepository
 from app.repositories.profiles import (
     SqlAlchemyProfileRepository,
@@ -53,6 +54,7 @@ from app.services.competencies import CompetencyService
 from app.services.events import EventService
 from app.services.grants import GrantService, MentorRelationService
 from app.services.mentor import MentorService
+from app.services.planning_v1 import PlanningV1Service
 from app.services.plans import PlanService
 from app.services.profiles import ProfileService, StudentProfileService
 from app.services.reports import ReportService
@@ -112,8 +114,12 @@ async def configure_persistent_services(app, settings) -> None:
             events,
             settings.upload_max_bytes,
         )
+        target_v1_repository = SqlAlchemyTargetV1Repository(sessions)
         app.state.target_v1_service = TargetV1Service(
-            SqlAlchemyTargetV1Repository(sessions), resume_v1_repository, events
+            target_v1_repository, resume_v1_repository, events
+        )
+        app.state.planning_v1_service = PlanningV1Service(
+            SqlAlchemyPlanningV1Repository(sessions), target_v1_repository, events
         )
     profiles = SqlAlchemyProfileRepository(sessions)
     app.state.profile_service = ProfileService(profiles)
