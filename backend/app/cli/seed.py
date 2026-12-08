@@ -22,13 +22,23 @@ class DemoUserSpec:
     role: Role
     real_name: str
     employee_no: str | None = None
+    recovery_value: str = ""
 
 
 DEMO_USERS = (
-    DemoUserSpec(1001, "20260001", Role.student, "演示学生"),
-    DemoUserSpec(1002, "T20260001", Role.mentor, "演示导师", "T20260001"),
-    DemoUserSpec(1003, "E20260001", Role.employment_admin, "就业中心管理员", "E20260001"),
-    DemoUserSpec(1004, "admin", Role.system_admin, "系统管理员", "admin"),
+    DemoUserSpec(1001, "20260001", Role.student, "演示学生", recovery_value="2004-01-01"),
+    DemoUserSpec(
+        1002, "T20260001", Role.mentor, "演示导师", "T20260001", "MENTOR-2026"
+    ),
+    DemoUserSpec(
+        1003,
+        "E20260001",
+        Role.employment_admin,
+        "就业中心管理员",
+        "E20260001",
+        "EMPLOY-2026",
+    ),
+    DemoUserSpec(1004, "admin", Role.system_admin, "系统管理员", "admin", "ADMIN-RESET"),
 )
 
 ROLE_DICTIONARIES = (
@@ -70,7 +80,8 @@ def seed_demo_data(store: InMemorySeedStore) -> dict[str, int]:
 async def seed_v1_database(session: AsyncSession) -> dict[str, int]:
     users = V1SqlAlchemyUserRepository(session)
     for spec in DEMO_USERS:
-        if await users.get_by_identifier(spec.identifier) is None:
+        existing = await users.get_by_identifier(spec.identifier)
+        if existing is None:
             await users.save(
                 UserRecord(
                     id=spec.user_id,
@@ -79,8 +90,12 @@ async def seed_v1_database(session: AsyncSession) -> dict[str, int]:
                     role=spec.role,
                     real_name=spec.real_name,
                     employee_no=spec.employee_no,
+                    recovery_hash=hash_password(spec.recovery_value),
                 )
             )
+        elif not existing.recovery_hash:
+            existing.recovery_hash = hash_password(spec.recovery_value)
+            await users.save(existing)
 
     for sort_no, (item_code, item_name) in enumerate(ROLE_DICTIONARIES, start=1):
         existing = await session.scalar(
@@ -116,6 +131,7 @@ async def seed_v1_database(session: AsyncSession) -> dict[str, int]:
                 grade_level="大二",
             )
         )
+    await session.commit()
     return {
         "users": int(await session.scalar(select(func.count()).select_from(SysUser)) or 0),
         "dictionaries": int(

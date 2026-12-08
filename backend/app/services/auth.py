@@ -108,8 +108,12 @@ class AuthService:
         new_password: str,
     ) -> None:
         user = await self.users.get_by_identifier(identifier)
-        expected = user.employee_no if user is not None and user.employee_no else identifier
-        if user is None or not user.is_active or verification_value != expected:
+        if (
+            user is None
+            or not user.is_active
+            or not user.recovery_hash
+            or not verify_password(verification_value, user.recovery_hash)
+        ):
             raise InvalidCredentialsError()
         before = {"failed_count": user.failed_login_count, "account_status": user.account_status}
         user.password_hash = hash_password(new_password)

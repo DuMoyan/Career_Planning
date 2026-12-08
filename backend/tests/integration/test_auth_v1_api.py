@@ -24,6 +24,7 @@ def build_client() -> TestClient:
             password_hash=hash_password("Career!2026"),
             role=Role.student,
             real_name="演示学生",
+            recovery_hash=hash_password("2004-01-01"),
         )
     )
     app = create_app(settings)
@@ -94,7 +95,7 @@ def test_password_reset_invalidates_old_access_and_refresh_tokens() -> None:
         "/api/auth/password/reset",
         json={
             "identifier": "20260001",
-            "verification_value": "20260001",
+            "verification_value": "2004-01-01",
             "new_password": "NewCareer!2026",
         },
     )

@@ -3,7 +3,7 @@ from dataclasses import asdict
 from uuid import UUID
 
 from app.core.dependencies import CurrentUser
-from app.core.errors import ForbiddenError
+from app.core.errors import BizError, ForbiddenError
 from app.domain.access import AccessContext, Role
 from app.repositories.profiles import (
     ProfileRepository,
@@ -56,9 +56,29 @@ class StudentProfileService:
     ) -> V1StudentProfileRecord:
         profile = deepcopy(await self.get_own(user))
         before = self.snapshot(profile)
+        nullable_fields = {
+            "college_code",
+            "major_code",
+            "grade_level",
+            "gpa_value",
+            "rank_percent",
+            "self_reflection",
+        }
+        json_defaults = {
+            "constraints": {},
+            "experiences": [],
+            "skills": [],
+            "career_preference": {},
+        }
         for name, value in payload.model_dump(exclude_unset=True).items():
-            if value is not None:
+            if value is None and name in nullable_fields:
+                setattr(profile, name, None)
+            elif value is None and name in json_defaults:
+                setattr(profile, name, json_defaults[name])
+            elif value is not None:
                 setattr(profile, name, value)
+        if profile.gpa_value is not None and profile.gpa_value > profile.gpa_scale:
+            raise BizError("VALIDATION_422", "GPA 不得超过满分值", 422)
         profile.profile_version += 1
         profile.profile_completeness = self._completeness(profile)
         saved = await self.repository.save(profile)

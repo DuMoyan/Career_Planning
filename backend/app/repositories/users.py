@@ -26,6 +26,7 @@ class UserRecord:
     account_status: str = "ACTIVE"
     last_login_at: datetime | None = None
     last_login_ip: str | None = None
+    recovery_hash: str | None = None
 
 
 @dataclass(slots=True)
@@ -185,7 +186,11 @@ class V1SqlAlchemyUserRepository:
         model.locked_until = user.locked_until
         model.last_login_at = user.last_login_at
         model.last_login_ip = user.last_login_ip
-        await self.session.commit()
+        preferences = dict(model.notification_pref or {})
+        if user.recovery_hash:
+            preferences["password_recovery_hash"] = user.recovery_hash
+        model.notification_pref = preferences or None
+        await self.session.flush()
         await self.session.refresh(model)
         user.id = model.user_id
 
@@ -248,7 +253,7 @@ class V1SqlAlchemyUserRepository:
             )
             .values(status="CLOSED")
         )
-        await self.session.commit()
+        await self.session.flush()
 
 
 def _to_record(model: User | None) -> UserRecord | None:
@@ -271,7 +276,7 @@ def _v1_to_record(model: SysUser | None) -> UserRecord | None:
     try:
         role = Role(model.role_code.lower())
     except ValueError:
-        role = Role.admin
+        return None
     return UserRecord(
         id=model.user_id,
         identifier=model.login_name,
@@ -285,4 +290,5 @@ def _v1_to_record(model: SysUser | None) -> UserRecord | None:
         account_status=model.account_status,
         last_login_at=model.last_login_at,
         last_login_ip=model.last_login_ip,
+        recovery_hash=(model.notification_pref or {}).get("password_recovery_hash"),
     )

@@ -46,11 +46,11 @@ from app.services.tasks import TaskService
 def configure_demo_services(app, settings) -> None:
     audits = InMemoryAuditRepository()
     users = InMemoryUserRepository()
-    for user_id, identifier, role, real_name in (
-        (1001, "20260001", Role.student, "演示学生"),
-        (1002, "T20260001", Role.mentor, "演示导师"),
-        (1003, "E20260001", Role.employment_admin, "就业中心管理员"),
-        (1004, "admin", Role.system_admin, "系统管理员"),
+    for user_id, identifier, role, real_name, recovery_value in (
+        (1001, "20260001", Role.student, "演示学生", "2004-01-01"),
+        (1002, "T20260001", Role.mentor, "演示导师", "MENTOR-2026"),
+        (1003, "E20260001", Role.employment_admin, "就业中心管理员", "EMPLOY-2026"),
+        (1004, "admin", Role.system_admin, "系统管理员", "ADMIN-RESET"),
     ):
         users.add(
             UserRecord(
@@ -59,6 +59,7 @@ def configure_demo_services(app, settings) -> None:
                 hash_password("Demo!2026"),
                 role,
                 real_name=real_name,
+                recovery_hash=hash_password(recovery_value),
             )
         )
     student_id = 1001

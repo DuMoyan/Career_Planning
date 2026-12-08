@@ -132,3 +132,30 @@ def test_profile_update_writes_traceable_before_and_after_snapshot() -> None:
     assert event.before_data["content_version"] == 1
     assert event.after_data["content_version"] == 2
     assert event.after_data["major_code"] == "AI"
+
+
+def test_optional_profile_value_can_be_cleared_and_invalid_gpa_is_rejected_safely() -> None:
+    client, _events = build_client()
+    token = token_for(client, "20260001", "Career!2026")
+    headers = {"Authorization": f"Bearer {token}"}
+    client.put(
+        "/api/students/me/profile",
+        json={"self_reflection": "准备清空"},
+        headers=headers,
+    )
+
+    cleared = client.put(
+        "/api/students/me/profile",
+        json={"self_reflection": None},
+        headers=headers,
+    )
+    invalid = client.put(
+        "/api/students/me/profile",
+        json={"gpa_value": 4.5, "gpa_scale": 4.0},
+        headers=headers,
+    )
+
+    assert cleared.status_code == 200
+    assert cleared.json()["data"]["self_reflection"] is None
+    assert invalid.status_code == 422
+    assert invalid.json()["code"] == "VALIDATION_422"

@@ -86,4 +86,15 @@ describe('登录与会话', () => {
     expect(session.accessToken).toBeNull()
     expect(localStorage.getItem('career.access_token')).toBeNull()
   })
+
+  it('令牌轮换后退出使用 localStorage 中的最新刷新令牌', async () => {
+    const session = useSessionStore()
+    session.applyTokens({ access_token: 'a1', refresh_token: 'old-refresh', role: 'student', permissions: [] })
+    localStorage.setItem('career.refresh_token', 'latest-refresh')
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: null } })
+
+    await session.logout()
+
+    expect(post).toHaveBeenCalledWith('/auth/logout', { refresh_token: 'latest-refresh' })
+  })
 })

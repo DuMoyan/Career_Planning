@@ -1,9 +1,11 @@
+import json
 from collections.abc import Callable
 from dataclasses import asdict, replace
 from datetime import UTC, date, datetime, timedelta
+from hashlib import sha256
 from uuid import UUID, uuid4
 
-from app.core.errors import ForbiddenError
+from app.core.errors import BizError, ForbiddenError
 from app.domain.grants import GrantPolicy, GrantScope, MentorGrant
 from app.repositories.audits import AuditEvent, AuditRepository
 from app.repositories.grants import (
@@ -106,9 +108,50 @@ class MentorRelationService:
         purpose: str,
         trace_id: str,
         idempotency_key: str | None,
+        actor_role: str = "system_admin",
     ) -> MentorRelationRecord:
+        request_data = {
+            "mentor_id": mentor_id,
+            "student_id": student_id,
+            "mentor_role": mentor_role,
+            "access_scopes": access_scopes,
+            "valid_from": valid_from.isoformat(),
+            "valid_to": valid_to.isoformat() if valid_to else None,
+            "assigned_by": assigned_by,
+            "data_categories": data_categories,
+            "purpose": purpose,
+        }
+        request_hash = sha256(
+            json.dumps(request_data, ensure_ascii=False, sort_keys=True).encode("utf-8")
+        ).hexdigest()
+        dedup_key = f"mentor-relation:{idempotency_key}" if idempotency_key else None
+        if dedup_key:
+            replay = await self.events.get_by_dedup_key(dedup_key)
+            if replay is not None:
+                if not replay.payload or replay.payload.get("request_hash") != request_hash:
+                    raise BizError("IDEMPOTENCY_CONFLICT", "幂等键对应的请求内容不一致", 409)
+                relation = await self.repository.get(int(replay.payload["relation_id"]))
+                if relation is None:
+                    raise BizError("IDEMPOTENCY_CONFLICT", "幂等请求结果不存在", 409)
+                return relation
         existing = await self.repository.find_unique(mentor_id, student_id, mentor_role)
         if existing is not None:
+            existing_data = {
+                "mentor_id": existing.mentor_id,
+                "student_id": existing.student_id,
+                "mentor_role": existing.mentor_role,
+                "access_scopes": existing.access_scopes,
+                "valid_from": existing.valid_from.isoformat(),
+                "valid_to": existing.valid_to.isoformat() if existing.valid_to else None,
+                "assigned_by": existing.assigned_by,
+                "data_categories": existing.data_categories,
+                "purpose": existing.purpose,
+            }
+            existing_hash = sha256(
+                json.dumps(existing_data, ensure_ascii=False, sort_keys=True).encode("utf-8")
+            ).hexdigest()
+            if existing_hash != request_hash:
+                raise BizError("RELATION_CONFLICT", "导师关系已存在且内容不同", 409)
             return existing
         relation = await self.repository.save(
             MentorRelationRecord(
@@ -126,14 +169,15 @@ class MentorRelationService:
         await self.events.record(
             event_type="AUDIT",
             actor_id=assigned_by,
-            actor_role="system_admin",
+            actor_role=actor_role,
             module_code="M1",
             action_code="MENTOR_RELATION_CREATE",
             biz_type="mentor_relation",
             biz_id=relation.relation_id,
             trace_id=trace_id,
             after_data=self.snapshot(relation),
-            dedup_key=(f"mentor-relation:{idempotency_key}" if idempotency_key else None),
+            payload={"request_hash": request_hash, "relation_id": relation.relation_id},
+            dedup_key=dedup_key,
         )
         return relation
 

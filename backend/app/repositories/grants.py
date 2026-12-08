@@ -301,7 +301,7 @@ class V1SqlAlchemyMentorRelationRepository:
             "evidence_ref",
         ):
             setattr(model, name, getattr(relation, name))
-        await self.session.commit()
+        await self.session.flush()
         await self.session.refresh(model)
         return _relation_from_model(model)
 

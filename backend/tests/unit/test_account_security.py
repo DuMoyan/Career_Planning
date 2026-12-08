@@ -10,8 +10,9 @@ from app.core.errors import (
 )
 from app.core.security import hash_password
 from app.domain.access import Role
+from app.models.v1.identity import SysUser
 from app.repositories.audits import InMemoryAuditRepository
-from app.repositories.users import InMemoryUserRepository, UserRecord
+from app.repositories.users import InMemoryUserRepository, UserRecord, _v1_to_record
 from app.services.auth import AuthService
 
 
@@ -30,6 +31,7 @@ def build_service() -> tuple[AuthService, InMemoryUserRepository]:
             password_hash=hash_password("Career!2026"),
             role=Role.student,
             real_name="演示学生",
+            recovery_hash=hash_password("2004-01-01"),
         )
     )
     return (
@@ -66,7 +68,7 @@ async def test_password_reset_revokes_every_refresh_session() -> None:
 
     await service.reset_password(
         identifier="20260001",
-        verification_value="20260001",
+        verification_value="2004-01-01",
         new_password="NewCareer!2026",
     )
 
@@ -76,3 +78,28 @@ async def test_password_reset_revokes_every_refresh_session() -> None:
         await service.refresh(second.refresh_token)
     renewed = await service.login("20260001", "NewCareer!2026")
     assert renewed.access_token
+
+
+async def test_password_reset_rejects_public_login_identifier_as_verification() -> None:
+    service, _users = build_service()
+
+    with pytest.raises(InvalidCredentialsError):
+        await service.reset_password(
+            identifier="20260001",
+            verification_value="20260001",
+            new_password="TakenOver!2026",
+        )
+
+    assert (await service.login("20260001", "Career!2026")).access_token
+
+
+def test_unknown_database_role_never_falls_back_to_admin() -> None:
+    model = SysUser(
+        user_id=99,
+        login_name="bad-role",
+        password_hash=hash_password("Password!2026"),
+        role_code="TYPO_ADMIN",
+        real_name="错误角色",
+    )
+
+    assert _v1_to_record(model) is None

@@ -155,7 +155,7 @@ class V1SqlAlchemyProfileRepository:
             "preference_version",
         ):
             setattr(model, name, getattr(profile, name))
-        await self.session.commit()
+        await self.session.flush()
         await self.session.refresh(model)
         record = _v1_to_record(model)
         if record is None:

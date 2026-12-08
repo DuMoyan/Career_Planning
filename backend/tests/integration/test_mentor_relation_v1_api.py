@@ -92,6 +92,23 @@ def test_admin_assignment_is_idempotent_and_student_can_revoke_with_version_incr
     assert revoked.json()["data"]["consent_version"] == "2.0"
 
 
+def test_same_idempotency_key_cannot_create_a_different_relation() -> None:
+    client, relations, _events = build_client()
+    admin = token(client, "admin", "Admin!2026")
+    headers = {"Authorization": f"Bearer {admin}", "Idempotency-Key": "same-key"}
+    first = client.post("/api/mentor-relations", json=relation_payload(), headers=headers)
+    changed = client.post(
+        "/api/mentor-relations",
+        json={**relation_payload(), "student_id": 99},
+        headers=headers,
+    )
+
+    assert first.status_code == 201
+    assert changed.status_code == 409
+    assert changed.json()["code"] == "IDEMPOTENCY_CONFLICT"
+    assert len(relations.records) == 1
+
+
 def test_roles_only_list_their_own_relations() -> None:
     client, _relations, _events = build_client()
     admin = token(client, "admin", "Admin!2026")

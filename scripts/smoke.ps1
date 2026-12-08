@@ -35,22 +35,29 @@ if ($profile.data.content_version -lt 2) { throw '档案版本未递增' }
 Pass '学生档案更新'
 
 $adminHeaders = AuthHeaders $admin.access_token
-$adminHeaders['Idempotency-Key'] = 'smoke-mentor-1001-1002'
-$relationBody = @{
-    mentor_id = 1002
-    student_id = 1001
-    mentor_role = 'CAREER_MENTOR'
-    access_scopes = @('PROFILE_READ', 'PLAN_READ')
-    valid_from = (Get-Date).ToString('yyyy-MM-dd')
-    valid_to = (Get-Date).AddMonths(6).ToString('yyyy-MM-dd')
-    data_categories = @('PROFILE', 'PLAN')
-    purpose = '容器化冒烟验证'
-} | ConvertTo-Json
-$relation = Invoke-RestMethod -Method Post -Uri "$base/mentor-relations" -Headers $adminHeaders -ContentType 'application/json' -Body $relationBody
-if (-not $relation.data.relation_id) { throw '导师关系创建失败' }
+$relations = Invoke-RestMethod -Uri "$base/mentor-relations" -Headers $adminHeaders
+$relation = @($relations.data) | Where-Object {
+    $_.mentor_id -eq 1002 -and $_.student_id -eq 1001 -and $_.mentor_role -eq 'CAREER_MENTOR'
+} | Select-Object -First 1
+if (-not $relation) {
+    $adminHeaders['Idempotency-Key'] = 'smoke-mentor-1001-1002'
+    $relationBody = @{
+        mentor_id = 1002
+        student_id = 1001
+        mentor_role = 'CAREER_MENTOR'
+        access_scopes = @('PROFILE_READ', 'PLAN_READ')
+        valid_from = '2026-01-01'
+        valid_to = '2099-12-31'
+        data_categories = @('PROFILE', 'PLAN')
+        purpose = '容器化冒烟验证'
+    } | ConvertTo-Json
+    $created = Invoke-RestMethod -Method Post -Uri "$base/mentor-relations" -Headers $adminHeaders -ContentType 'application/json' -Body $relationBody
+    $relation = $created.data
+}
+if (-not $relation.relation_id) { throw '导师关系创建失败' }
 Pass '管理员分配导师关系'
 
-$consent = Invoke-RestMethod -Method Patch -Uri "$base/mentor-relations/$($relation.data.relation_id)/consent" -Headers $studentHeaders -ContentType 'application/json' -Body (@{
+$consent = Invoke-RestMethod -Method Patch -Uri "$base/mentor-relations/$($relation.relation_id)/consent" -Headers $studentHeaders -ContentType 'application/json' -Body (@{
     consent_status = 'REVOKED'
     reason = '容器化冒烟验证撤回'
 } | ConvertTo-Json)

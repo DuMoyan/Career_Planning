@@ -39,6 +39,7 @@ async def create_relation(
         assigned_by=int(user.user_id),
         trace_id=request.state.trace_id,
         idempotency_key=idempotency_key,
+        actor_role=user.role_code,
     )
     return success(_response(relation), request.state.trace_id, "导师关系已创建")
 

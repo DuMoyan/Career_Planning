@@ -43,7 +43,7 @@ export const useSessionStore = defineStore('session', {
       this.applyTokens(response.data.data)
     },
     async logout() {
-      const token = this.refreshToken
+      const token = localStorage.getItem(REFRESH_KEY) ?? this.refreshToken
       try {
         if (token) await api.post('/auth/logout', { refresh_token: token })
       } finally {

@@ -71,3 +71,6 @@ class EventService:
 
     async def list_recent(self, limit: int = 100) -> list[EventRecord]:
         return await self.repository.list_recent(limit)
+
+    async def get_by_dedup_key(self, dedup_key: str) -> EventRecord | None:
+        return await self.repository.get_by_dedup_key(dedup_key)

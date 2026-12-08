@@ -10,7 +10,6 @@ from sqlalchemy.ext.asyncio import async_scoped_session
 
 from app.agents.openai_compatible import build_planning_model
 from app.agents.planning_graph import PlanningGraph
-from app.cli.seed import seed_v1_database
 from app.core.database import create_engine, create_session_factory
 from app.core.security import hash_password
 from app.domain.access import Role
@@ -223,7 +222,6 @@ async def _seed_demo_data(session_factory) -> bool:
             lambda sync_session: inspect(sync_session.connection()).has_table("sys_user")
         )
         if uses_v1_schema:
-            await seed_v1_database(session)
             return True
 
         users = SqlAlchemyUserRepository(session)
