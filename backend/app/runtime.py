@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime
 from uuid import NAMESPACE_URL, uuid5
 
 from redis.asyncio import Redis
-from sqlalchemy import select
+from sqlalchemy import inspect, select
 from sqlalchemy.ext.asyncio import async_scoped_session
 
 from app.agents.openai_compatible import build_planning_model
@@ -22,6 +22,7 @@ from app.repositories.ai_runs import SqlAlchemyAIRunRepository
 from app.repositories.assessments import SqlAlchemyAssessmentRepository
 from app.repositories.audits import SqlAlchemyAuditRepository
 from app.repositories.competencies import SqlAlchemyCompetencyRepository
+from app.repositories.events import SqlAlchemyEventRepository
 from app.repositories.grants import RedisGrantCache, SqlAlchemyGrantRepository
 from app.repositories.mentor_comments import SqlAlchemyMentorCommentRepository
 from app.repositories.plans import SqlAlchemyPlanRepository
@@ -29,7 +30,7 @@ from app.repositories.profiles import SqlAlchemyProfileRepository
 from app.repositories.reports import SqlAlchemyReportRepository
 from app.repositories.targets import SqlAlchemyTargetRepository
 from app.repositories.tasks import SqlAlchemyTaskRepository
-from app.repositories.users import SqlAlchemyUserRepository, UserRecord
+from app.repositories.users import SqlAlchemyUserRepository, UserRecord, V1SqlAlchemyUserRepository
 from app.schemas.planning import PlanningContext, PlanningGap
 from app.seed.assessments import build_demo_scales
 from app.seed.targets import build_demo_targets
@@ -38,6 +39,7 @@ from app.services.ai_runs import AIRunService
 from app.services.assessments import AssessmentService
 from app.services.auth import AuthService
 from app.services.competencies import CompetencyService
+from app.services.events import EventService
 from app.services.grants import GrantService
 from app.services.mentor import MentorService
 from app.services.plans import PlanService
@@ -61,10 +63,21 @@ async def configure_persistent_services(app, settings) -> None:
     app.state.db_sessions = sessions
     app.state.db_request_scope = request_scope
 
-    await _seed_demo_data(session_factory)
+    uses_v1_schema = await _seed_demo_data(session_factory)
+    app.state.uses_v1_schema = uses_v1_schema
     audits = SqlAlchemyAuditRepository(sessions)
-    users = SqlAlchemyUserRepository(sessions)
-    app.state.auth_service = AuthService(users=users, audits=audits, settings=settings)
+    users = (
+        V1SqlAlchemyUserRepository(sessions)
+        if uses_v1_schema
+        else SqlAlchemyUserRepository(sessions)
+    )
+    events = EventService(SqlAlchemyEventRepository(sessions)) if uses_v1_schema else None
+    app.state.auth_service = AuthService(
+        users=users,
+        audits=None if uses_v1_schema else audits,
+        settings=settings,
+        events=events,
+    )
     profiles = SqlAlchemyProfileRepository(sessions)
     app.state.profile_service = ProfileService(profiles)
     grant_repo = SqlAlchemyGrantRepository(sessions)
@@ -186,8 +199,32 @@ async def configure_persistent_services(app, settings) -> None:
     app.state.admin_service = AdminService(audits)
 
 
-async def _seed_demo_data(session_factory) -> None:
+async def _seed_demo_data(session_factory) -> bool:
     async with session_factory() as session:
+        uses_v1_schema = await session.run_sync(
+            lambda sync_session: inspect(sync_session.connection()).has_table("sys_user")
+        )
+        if uses_v1_schema:
+            users = V1SqlAlchemyUserRepository(session)
+            for user_id, identifier, role, real_name, employee_no in (
+                (1001, "20260001", Role.student, "演示学生", None),
+                (1002, "T20260001", Role.mentor, "演示导师", "T20260001"),
+                (1003, "E20260001", Role.employment_admin, "就业中心管理员", "E20260001"),
+                (1004, "admin", Role.system_admin, "系统管理员", "admin"),
+            ):
+                if await users.get_by_identifier(identifier) is None:
+                    await users.save(
+                        UserRecord(
+                            id=user_id,
+                            identifier=identifier,
+                            password_hash=hash_password("Demo!2026"),
+                            role=role,
+                            real_name=real_name,
+                            employee_no=employee_no,
+                        )
+                    )
+            return True
+
         users = SqlAlchemyUserRepository(session)
         for identifier, role in (
             ("demo-student", Role.student),
@@ -276,6 +313,7 @@ async def _seed_demo_data(session_factory) -> None:
                 )
             )
             await session.commit()
+        return False
 
 
 @asynccontextmanager

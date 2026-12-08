@@ -8,12 +8,15 @@ from app.core.errors import ForbiddenError
 class Role(StrEnum):
     student = "student"
     mentor = "mentor"
+    counselor = "counselor"
+    employment_admin = "employment_admin"
+    system_admin = "system_admin"
     admin = "admin"
 
 
 @dataclass(frozen=True, slots=True)
 class AccessContext:
-    user_id: UUID
+    user_id: int | UUID
     role: Role
 
 
