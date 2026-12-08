@@ -30,6 +30,7 @@ from app.repositories.grants import (
     V1SqlAlchemyMentorRelationRepository,
 )
 from app.repositories.mentor_comments import SqlAlchemyMentorCommentRepository
+from app.repositories.operations_v1 import SqlAlchemyOperationsV1Repository
 from app.repositories.planning_v1 import SqlAlchemyPlanningV1Repository
 from app.repositories.plans import SqlAlchemyPlanRepository
 from app.repositories.profiles import (
@@ -54,6 +55,7 @@ from app.services.competencies import CompetencyService
 from app.services.events import EventService
 from app.services.grants import GrantService, MentorRelationService
 from app.services.mentor import MentorService
+from app.services.operations_v1 import OperationsV1Service
 from app.services.planning_v1 import PlanningV1Service
 from app.services.plans import PlanService
 from app.services.profiles import ProfileService, StudentProfileService
@@ -99,10 +101,10 @@ async def configure_persistent_services(app, settings) -> None:
             V1SqlAlchemyProfileRepository(sessions),
             events,
         )
-        app.state.mentor_relation_service = MentorRelationService(
-            V1SqlAlchemyMentorRelationRepository(sessions),
-            events,
+        mentor_relation_service = MentorRelationService(
+            V1SqlAlchemyMentorRelationRepository(sessions), events
         )
+        app.state.mentor_relation_service = mentor_relation_service
         app.state.assessment_v1_service = AssessmentV1Service(
             SqlAlchemyAssessmentV1Repository(sessions), events
         )
@@ -118,8 +120,15 @@ async def configure_persistent_services(app, settings) -> None:
         app.state.target_v1_service = TargetV1Service(
             target_v1_repository, resume_v1_repository, events
         )
+        planning_v1_repository = SqlAlchemyPlanningV1Repository(sessions)
         app.state.planning_v1_service = PlanningV1Service(
-            SqlAlchemyPlanningV1Repository(sessions), target_v1_repository, events
+            planning_v1_repository, target_v1_repository, events
+        )
+        app.state.operations_v1_service = OperationsV1Service(
+            SqlAlchemyOperationsV1Repository(sessions),
+            planning_v1_repository,
+            mentor_relation_service,
+            events,
         )
     profiles = SqlAlchemyProfileRepository(sessions)
     app.state.profile_service = ProfileService(profiles)
@@ -148,6 +157,7 @@ async def configure_persistent_services(app, settings) -> None:
     tasks = SqlAlchemyTaskRepository(sessions)
     app.state.plan_service = PlanService(plans, tasks)
     app.state.task_service = TaskService(tasks, plans)
+
     async def planning_context(student_id):
         goals = await targets.list_goals(student_id)
         goal = next((item for item in goals if item.primary), None)

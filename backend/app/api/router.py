@@ -4,6 +4,7 @@ from app.api.v1.assessment_v1 import router as assessment_router
 from app.api.v1.audit_events import router as audit_events_router
 from app.api.v1.auth import new_router as auth_router
 from app.api.v1.mentor_relations import router as mentor_relations_router
+from app.api.v1.operations_v1 import router as operations_router
 from app.api.v1.planning_v1 import router as planning_router
 from app.api.v1.profiles import new_router as profiles_router
 from app.api.v1.resume_v1 import router as resume_router
@@ -21,6 +22,7 @@ api_router.include_router(assessment_router)
 api_router.include_router(resume_router)
 api_router.include_router(target_router)
 api_router.include_router(planning_router)
+api_router.include_router(operations_router)
 
 
 @api_router.get("/health", response_model=Result[dict[str, str]])

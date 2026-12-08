@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { http } from '../../app/http'
-const data = ref<any>({ targets: [], scale_versions: [], audits: [] })
-onMounted(async () => { data.value = (await http.get('/admin/overview')).data })
+import { api } from '../../app/http'
+const data = ref<any>({}); const exported = ref<any[]>([])
+onMounted(async () => { data.value = (await api.get('/admin/dashboard')).data.data })
+async function exportStudents() { exported.value = (await api.get('/admin/export/students')).data.data.items }
 </script>
-<template><section><p>以下信息仅供只读核验。</p><div class="tabs"><article><h3>岗位目录</h3><p v-for="item in data.targets" :key="item">{{ item }}</p></article><article><h3>量表版本</h3><p v-for="item in data.scale_versions" :key="item">{{ item }}</p></article><article><h3>审计日志</h3><p v-for="item in data.audits" :key="item.id">{{ item.event_type }} · {{ item.result }}</p></article></div></section></template>
-<style scoped>.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; } article { padding: 1rem; background: white; }</style>
+<template><section><p>核心运营数据均来自当前业务库。</p><div class="cards"><article><strong>{{ data.students || 0 }}</strong><span>学生</span></article><article><strong>{{ data.active_goals || 0 }}</strong><span>有效目标</span></article><article><strong>{{ data.active_plans || 0 }}</strong><span>激活计划</span></article><article><strong>{{ data.open_tasks || 0 }}</strong><span>待办任务</span></article><article><strong>{{ data.outcomes || 0 }}</strong><span>去向记录</span></article></div><button data-test="export-students" @click="exportStudents">查看脱敏导出</button><p v-for="item in exported" :key="item.student_id">{{ item.student_no }} · {{ item.real_name }} · {{ item.major_code }}</p></section></template>
+<style scoped>.cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem; margin: 1rem 0; } article { display: grid; padding: 1rem; background: white; } strong { font-size: 2rem; color: #92400e; }</style>

@@ -24,6 +24,7 @@ async function logout() {
       <RouterLink to="/planning">智能规划</RouterLink>
       <RouterLink to="/tasks">成长任务</RouterLink>
       <RouterLink to="/reports">成长周报</RouterLink>
+      <RouterLink to="/outcomes">去向跟踪</RouterLink>
       <button type="button" @click="logout">退出登录</button>
     </aside>
     <main><RouterView /></main>

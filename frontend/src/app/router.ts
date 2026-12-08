@@ -14,6 +14,7 @@ import PlanningPage from '../features/planning/PlanningPage.vue'
 import PlanHistoryPage from '../features/planning/PlanHistoryPage.vue'
 import TaskBoardPage from '../features/tasks/TaskBoardPage.vue'
 import WeeklyReportsPage from '../features/reports/WeeklyReportsPage.vue'
+import OutcomeTrackerPage from '../features/outcomes/OutcomeTrackerPage.vue'
 import MentorStudentsPage from '../features/mentor/MentorStudentsPage.vue'
 import AdminOverviewPage from '../features/admin/AdminOverviewPage.vue'
 import AdminLayout from '../layouts/AdminLayout.vue'
@@ -46,6 +47,7 @@ export function createCareerRouter(history: RouterHistory = createWebHistory(), 
           { path: 'plans/history', component: PlanHistoryPage },
           { path: 'tasks', component: TaskBoardPage },
           { path: 'reports', component: WeeklyReportsPage },
+          { path: 'outcomes', component: OutcomeTrackerPage },
         ],
       },
       { path: '/mentor', component: MentorLayout, meta: { roles: ['mentor', 'counselor'] }, children: [{ path: '', component: MentorStudentsPage }] },

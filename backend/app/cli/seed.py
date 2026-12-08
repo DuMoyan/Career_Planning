@@ -1,5 +1,6 @@
 import asyncio
 from dataclasses import dataclass
+from datetime import date, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,7 +10,7 @@ from app.core.database import create_engine, create_session_factory
 from app.core.security import hash_password
 from app.domain.access import Role
 from app.models.v1.exploration import CareerTarget
-from app.models.v1.identity import SysDict, SysUser
+from app.models.v1.identity import MentorRelation, SysDict, SysUser
 from app.repositories.profiles import V1SqlAlchemyProfileRepository, V1StudentProfileRecord
 from app.repositories.users import UserRecord, V1SqlAlchemyUserRepository
 from app.seed.assessments import build_v1_scale_specs
@@ -206,6 +207,29 @@ async def seed_v1_database(session: AsyncSession) -> dict[str, int]:
             )
         )
     await session.commit()
+    relation = await session.scalar(
+        select(MentorRelation).where(
+            MentorRelation.mentor_id == 1002,
+            MentorRelation.student_id == 1001,
+            MentorRelation.mentor_role == "CAREER_MENTOR",
+        )
+    )
+    if relation is None:
+        session.add(
+            MentorRelation(
+                mentor_id=1002,
+                student_id=1001,
+                mentor_role="CAREER_MENTOR",
+                access_scopes=["PROFILE_READ", "PLAN_READ"],
+                valid_from=date.today(),
+                valid_to=date.today() + timedelta(days=3650),
+                assigned_by=1003,
+                data_categories=["PROFILE", "PLAN"],
+                purpose="演示职业规划指导",
+                consent_status="ACTIVE",
+            )
+        )
+        await session.commit()
     return {
         "users": int(await session.scalar(select(func.count()).select_from(SysUser)) or 0),
         "dictionaries": int(

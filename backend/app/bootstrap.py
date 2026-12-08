@@ -15,6 +15,7 @@ from app.repositories.grants import (
     InMemoryGrantRepository,
     InMemoryMentorRelationRepository,
 )
+from app.repositories.operations_v1 import InMemoryOperationsV1Repository
 from app.repositories.planning_v1 import InMemoryPlanningV1Repository
 from app.repositories.plans import InMemoryPlanRepository
 from app.repositories.profiles import (
@@ -40,6 +41,7 @@ from app.services.competencies import CompetencyService
 from app.services.events import EventService
 from app.services.grants import GrantService, MentorRelationService
 from app.services.mentor import MentorService
+from app.services.operations_v1 import OperationsV1Service
 from app.services.planning_v1 import PlanningV1Service
 from app.services.plans import PlanService
 from app.services.profiles import ProfileService, StudentProfileService
@@ -86,9 +88,8 @@ def configure_demo_services(app, settings) -> None:
         )
     )
     app.state.student_profile_service = StudentProfileService(v1_profiles, events)
-    app.state.mentor_relation_service = MentorRelationService(
-        InMemoryMentorRelationRepository(), events
-    )
+    mentor_relation_service = MentorRelationService(InMemoryMentorRelationRepository(), events)
+    app.state.mentor_relation_service = mentor_relation_service
     app.state.profile_service = ProfileService(InMemoryProfileRepository())
     grant_repo = InMemoryGrantRepository()
     app.state.grant_service = GrantService(
@@ -122,8 +123,12 @@ def configure_demo_services(app, settings) -> None:
         resume_v1_repository,
         events,
     )
+    planning_v1_repository = InMemoryPlanningV1Repository()
     app.state.planning_v1_service = PlanningV1Service(
-        InMemoryPlanningV1Repository(), target_v1_repository, events
+        planning_v1_repository, target_v1_repository, events
+    )
+    app.state.operations_v1_service = OperationsV1Service(
+        InMemoryOperationsV1Repository(), planning_v1_repository, mentor_relation_service, events
     )
     targets = InMemoryTargetRepository(build_demo_targets())
     app.state.target_service = TargetService(targets, competencies)
