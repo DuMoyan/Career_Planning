@@ -26,7 +26,11 @@ from app.repositories.events import SqlAlchemyEventRepository
 from app.repositories.grants import RedisGrantCache, SqlAlchemyGrantRepository
 from app.repositories.mentor_comments import SqlAlchemyMentorCommentRepository
 from app.repositories.plans import SqlAlchemyPlanRepository
-from app.repositories.profiles import SqlAlchemyProfileRepository
+from app.repositories.profiles import (
+    SqlAlchemyProfileRepository,
+    V1SqlAlchemyProfileRepository,
+    V1StudentProfileRecord,
+)
 from app.repositories.reports import SqlAlchemyReportRepository
 from app.repositories.targets import SqlAlchemyTargetRepository
 from app.repositories.tasks import SqlAlchemyTaskRepository
@@ -43,7 +47,7 @@ from app.services.events import EventService
 from app.services.grants import GrantService
 from app.services.mentor import MentorService
 from app.services.plans import PlanService
-from app.services.profiles import ProfileService
+from app.services.profiles import ProfileService, StudentProfileService
 from app.services.reports import ReportService
 from app.services.resumes import DiskFileStore, ResumeParser, ResumeService
 from app.services.targets import GoalService, TargetService
@@ -78,6 +82,11 @@ async def configure_persistent_services(app, settings) -> None:
         settings=settings,
         events=events,
     )
+    if uses_v1_schema and events is not None:
+        app.state.student_profile_service = StudentProfileService(
+            V1SqlAlchemyProfileRepository(sessions),
+            events,
+        )
     profiles = SqlAlchemyProfileRepository(sessions)
     app.state.profile_service = ProfileService(profiles)
     grant_repo = SqlAlchemyGrantRepository(sessions)
@@ -223,6 +232,18 @@ async def _seed_demo_data(session_factory) -> bool:
                             employee_no=employee_no,
                         )
                     )
+            profiles = V1SqlAlchemyProfileRepository(session)
+            if await profiles.get(1001) is None:
+                await profiles.save(
+                    V1StudentProfileRecord(
+                        student_id=1001,
+                        student_no="20260001",
+                        cohort_year=2026,
+                        college_code="CS",
+                        major_code="SE",
+                        grade_level="大二",
+                    )
+                )
             return True
 
         users = SqlAlchemyUserRepository(session)

@@ -1,9 +1,18 @@
+from copy import deepcopy
+from dataclasses import asdict
 from uuid import UUID
 
+from app.core.dependencies import CurrentUser
 from app.core.errors import ForbiddenError
 from app.domain.access import AccessContext, Role
-from app.repositories.profiles import ProfileRepository, StudentProfileRecord
-from app.schemas.profile import ProfileUpdate
+from app.repositories.profiles import (
+    ProfileRepository,
+    StudentProfileRecord,
+    V1ProfileRepository,
+    V1StudentProfileRecord,
+)
+from app.schemas.profile import ProfileUpdate, StudentProfileUpdate
+from app.services.events import EventService
 
 
 class ProfileService:
@@ -24,3 +33,74 @@ class ProfileService:
         profile = StudentProfileRecord(student_id=context.user_id, **payload.model_dump())
         await self.repository.save(profile)
         return profile
+
+
+class StudentProfileService:
+    def __init__(self, repository: V1ProfileRepository, events: EventService) -> None:
+        self.repository = repository
+        self.events = events
+
+    async def get_own(self, user: CurrentUser) -> V1StudentProfileRecord:
+        student_id = self._student_id(user)
+        profile = await self.repository.get(student_id)
+        if profile is None:
+            raise ForbiddenError("学生档案尚未初始化")
+        return profile
+
+    async def update_own(
+        self,
+        user: CurrentUser,
+        payload: StudentProfileUpdate,
+        *,
+        trace_id: str,
+    ) -> V1StudentProfileRecord:
+        profile = deepcopy(await self.get_own(user))
+        before = self.snapshot(profile)
+        for name, value in payload.model_dump(exclude_unset=True).items():
+            if value is not None:
+                setattr(profile, name, value)
+        profile.profile_version += 1
+        profile.profile_completeness = self._completeness(profile)
+        saved = await self.repository.save(profile)
+        after = self.snapshot(saved)
+        await self.events.record(
+            event_type="AUDIT",
+            actor_id=saved.student_id,
+            actor_role=user.role_code,
+            module_code="M1",
+            action_code="PROFILE_UPDATE",
+            biz_type="student_profile",
+            biz_id=saved.student_id,
+            trace_id=trace_id,
+            before_data=before,
+            after_data=after,
+        )
+        return saved
+
+    @staticmethod
+    def snapshot(profile: V1StudentProfileRecord) -> dict:
+        data = asdict(profile)
+        data["content_version"] = data.pop("profile_version")
+        data["updated_at"] = profile.updated_at.isoformat()
+        return data
+
+    @staticmethod
+    def _student_id(user: CurrentUser) -> int:
+        if user.role_code != Role.student.value or not isinstance(user.user_id, int):
+            raise ForbiddenError("只有学生可以访问本人档案")
+        return user.user_id
+
+    @staticmethod
+    def _completeness(profile: V1StudentProfileRecord) -> float:
+        values = (
+            profile.college_code,
+            profile.major_code,
+            profile.grade_level,
+            profile.gpa_value,
+            profile.available_hours,
+            profile.experiences,
+            profile.skills,
+            profile.career_preference,
+        )
+        completed = sum(value not in (None, "", [], {}) for value in values)
+        return round(completed / len(values) * 100, 2)

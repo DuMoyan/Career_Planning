@@ -25,12 +25,15 @@ export async function withSingleRefresh<T>(
 }
 
 export const http = axios.create({ baseURL: '/api/v1', timeout: 15_000 })
+export const api = axios.create({ baseURL: '/api', timeout: 15_000 })
 
-http.interceptors.request.use((config) => {
-  const token = localStorage.getItem(ACCESS_KEY)
-  if (token) config.headers.Authorization = `Bearer ${token}`
-  return config
-})
+for (const client of [http, api]) {
+  client.interceptors.request.use((config) => {
+    const token = localStorage.getItem(ACCESS_KEY)
+    if (token) config.headers.Authorization = `Bearer ${token}`
+    return config
+  })
+}
 
 type RetryConfig = AxiosRequestConfig & { _careerRetried?: boolean }
 
