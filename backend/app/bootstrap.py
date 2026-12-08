@@ -22,6 +22,7 @@ from app.repositories.profiles import (
     V1StudentProfileRecord,
 )
 from app.repositories.reports import InMemoryReportRepository
+from app.repositories.resume_v1 import InMemoryResumeV1Repository
 from app.repositories.targets import GoalRecord, InMemoryTargetRepository
 from app.repositories.tasks import InMemoryTaskRepository
 from app.repositories.users import InMemoryUserRepository, UserRecord
@@ -40,6 +41,7 @@ from app.services.mentor import MentorService
 from app.services.plans import PlanService
 from app.services.profiles import ProfileService, StudentProfileService
 from app.services.reports import ReportService
+from app.services.resume_v1 import ResumeV1Service
 from app.services.resumes import MemoryFileStore, ResumeParser, ResumeService
 from app.services.targets import GoalService, TargetService
 from app.services.tasks import TaskService
@@ -101,6 +103,13 @@ def configure_demo_services(app, settings) -> None:
         files=MemoryFileStore(),
         parser=ResumeParser(),
         max_bytes=settings.upload_max_bytes,
+    )
+    app.state.resume_v1_service = ResumeV1Service(
+        InMemoryResumeV1Repository(),
+        MemoryFileStore(),
+        ResumeParser(),
+        events,
+        settings.upload_max_bytes,
     )
     targets = InMemoryTargetRepository(build_demo_targets())
     app.state.target_service = TargetService(targets, competencies)
