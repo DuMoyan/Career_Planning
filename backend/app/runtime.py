@@ -37,6 +37,7 @@ from app.repositories.profiles import (
 )
 from app.repositories.reports import SqlAlchemyReportRepository
 from app.repositories.resume_v1 import SqlAlchemyResumeV1Repository
+from app.repositories.target_v1 import SqlAlchemyTargetV1Repository
 from app.repositories.targets import SqlAlchemyTargetRepository
 from app.repositories.tasks import SqlAlchemyTaskRepository
 from app.repositories.users import SqlAlchemyUserRepository, UserRecord, V1SqlAlchemyUserRepository
@@ -57,6 +58,7 @@ from app.services.profiles import ProfileService, StudentProfileService
 from app.services.reports import ReportService
 from app.services.resume_v1 import ResumeV1Service
 from app.services.resumes import DiskFileStore, ResumeParser, ResumeService
+from app.services.target_v1 import TargetV1Service
 from app.services.targets import GoalService, TargetService
 from app.services.tasks import TaskService
 
@@ -102,12 +104,16 @@ async def configure_persistent_services(app, settings) -> None:
         app.state.assessment_v1_service = AssessmentV1Service(
             SqlAlchemyAssessmentV1Repository(sessions), events
         )
+        resume_v1_repository = SqlAlchemyResumeV1Repository(sessions)
         app.state.resume_v1_service = ResumeV1Service(
-            SqlAlchemyResumeV1Repository(sessions),
+            resume_v1_repository,
             DiskFileStore(settings.upload_dir),
             ResumeParser(),
             events,
             settings.upload_max_bytes,
+        )
+        app.state.target_v1_service = TargetV1Service(
+            SqlAlchemyTargetV1Repository(sessions), resume_v1_repository, events
         )
     profiles = SqlAlchemyProfileRepository(sessions)
     app.state.profile_service = ProfileService(profiles)

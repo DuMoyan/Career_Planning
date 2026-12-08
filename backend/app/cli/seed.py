@@ -8,10 +8,12 @@ from app.core.config import Settings
 from app.core.database import create_engine, create_session_factory
 from app.core.security import hash_password
 from app.domain.access import Role
+from app.models.v1.exploration import CareerTarget
 from app.models.v1.identity import SysDict, SysUser
 from app.repositories.profiles import V1SqlAlchemyProfileRepository, V1StudentProfileRecord
 from app.repositories.users import UserRecord, V1SqlAlchemyUserRepository
 from app.seed.assessments import build_v1_scale_specs
+from app.seed.targets import DEMO_SKILLS, build_v1_targets
 
 DEMO_PASSWORD = "Demo!2026"
 
@@ -141,6 +143,52 @@ async def seed_v1_database(session: AsyncSession) -> dict[str, int]:
                     source_ref="内置开发量表",
                     version_no=scale.version,
                     is_current=True,
+                )
+            )
+    for sort_no, skill in enumerate(DEMO_SKILLS, start=1):
+        existing = await session.scalar(
+            select(SysDict).where(
+                SysDict.dict_type == "SKILL",
+                SysDict.item_code == skill["code"],
+                SysDict.version_no == "1.0",
+            )
+        )
+        if existing is None:
+            session.add(
+                SysDict(
+                    dict_type="SKILL",
+                    item_code=skill["code"],
+                    item_name=skill["name"],
+                    parent_code=skill["parent_code"],
+                    sort_no=sort_no,
+                    extra={"prerequisites": skill["prerequisites"]},
+                    source_ref="内置技能词表",
+                    version_no="1.0",
+                    is_current=True,
+                )
+            )
+    for target in build_v1_targets():
+        existing = await session.scalar(
+            select(CareerTarget).where(
+                CareerTarget.target_code == target.target_code,
+                CareerTarget.version_no == target.version_no,
+            )
+        )
+        if existing is None:
+            session.add(
+                CareerTarget(
+                    target_type=target.target_type,
+                    target_code=target.target_code,
+                    target_name=target.target_name,
+                    category=target.category,
+                    requirements=target.requirements,
+                    source_name=target.source_name,
+                    source_date=target.source_date,
+                    verified_at=target.verified_at,
+                    version_no=target.version_no,
+                    status=target.status,
+                    source_type=target.source_type,
+                    requirement_version=target.requirement_version,
                 )
             )
     await session.commit()

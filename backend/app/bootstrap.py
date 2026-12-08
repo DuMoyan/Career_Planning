@@ -23,12 +23,13 @@ from app.repositories.profiles import (
 )
 from app.repositories.reports import InMemoryReportRepository
 from app.repositories.resume_v1 import InMemoryResumeV1Repository
+from app.repositories.target_v1 import InMemoryTargetV1Repository
 from app.repositories.targets import GoalRecord, InMemoryTargetRepository
 from app.repositories.tasks import InMemoryTaskRepository
 from app.repositories.users import InMemoryUserRepository, UserRecord
 from app.schemas.planning import PlanningContext, PlanningGap
 from app.seed.assessments import build_demo_scales, build_v1_scale_specs
-from app.seed.targets import build_demo_targets
+from app.seed.targets import DEMO_SKILLS, build_demo_targets, build_v1_targets
 from app.services.admin import AdminService
 from app.services.ai_runs import AIRunService
 from app.services.assessment_v1 import AssessmentV1Service
@@ -43,6 +44,7 @@ from app.services.profiles import ProfileService, StudentProfileService
 from app.services.reports import ReportService
 from app.services.resume_v1 import ResumeV1Service
 from app.services.resumes import MemoryFileStore, ResumeParser, ResumeService
+from app.services.target_v1 import TargetV1Service
 from app.services.targets import GoalService, TargetService
 from app.services.tasks import TaskService
 
@@ -104,12 +106,18 @@ def configure_demo_services(app, settings) -> None:
         parser=ResumeParser(),
         max_bytes=settings.upload_max_bytes,
     )
+    resume_v1_repository = InMemoryResumeV1Repository()
     app.state.resume_v1_service = ResumeV1Service(
-        InMemoryResumeV1Repository(),
+        resume_v1_repository,
         MemoryFileStore(),
         ResumeParser(),
         events,
         settings.upload_max_bytes,
+    )
+    app.state.target_v1_service = TargetV1Service(
+        InMemoryTargetV1Repository(build_v1_targets(), DEMO_SKILLS),
+        resume_v1_repository,
+        events,
     )
     targets = InMemoryTargetRepository(build_demo_targets())
     app.state.target_service = TargetService(targets, competencies)

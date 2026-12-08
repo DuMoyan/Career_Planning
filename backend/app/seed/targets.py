@@ -1,8 +1,21 @@
-from datetime import date
+from datetime import UTC, date, datetime
 from uuid import NAMESPACE_URL, uuid5
 
 from app.domain.gap import TargetRequirement
+from app.repositories.target_v1 import TargetV1Record
 from app.repositories.targets import TargetRecord
+
+DEMO_SKILLS = [
+    {"code": "programming", "name": "编程开发", "parent_code": None, "prerequisites": []},
+    {"code": "data_analysis", "name": "数据分析", "parent_code": None, "prerequisites": []},
+    {"code": "communication", "name": "沟通协作", "parent_code": None, "prerequisites": []},
+    {
+        "code": "project_execution",
+        "name": "项目执行",
+        "parent_code": None,
+        "prerequisites": [],
+    },
+]
 
 
 def build_demo_targets() -> list[TargetRecord]:
@@ -85,3 +98,32 @@ def build_demo_targets() -> list[TargetRecord]:
             )
         )
     return records
+
+
+def build_v1_targets() -> list[TargetV1Record]:
+    return [
+        TargetV1Record(
+            target_id=3000 + index,
+            target_type="POSITION",
+            target_code=item.code,
+            target_name=item.name,
+            category=item.category,
+            requirements=[
+                {
+                    "code": requirement.competency_code,
+                    "category": "HARD" if requirement.hard else "DEVELOPABLE",
+                    "required_level": requirement.required_level,
+                    "hard": requirement.hard,
+                    "source": requirement.source,
+                    "verified_at": requirement.verified_at,
+                }
+                for requirement in item.requirements
+            ],
+            source_name=item.source,
+            source_date=item.verified_at,
+            verified_at=datetime.combine(item.verified_at, datetime.min.time(), UTC),
+            version_no="1.0",
+            status="PUBLISHED",
+        )
+        for index, item in enumerate(build_demo_targets(), start=1)
+    ]
