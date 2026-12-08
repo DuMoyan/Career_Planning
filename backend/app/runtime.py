@@ -23,7 +23,11 @@ from app.repositories.assessments import SqlAlchemyAssessmentRepository
 from app.repositories.audits import SqlAlchemyAuditRepository
 from app.repositories.competencies import SqlAlchemyCompetencyRepository
 from app.repositories.events import SqlAlchemyEventRepository
-from app.repositories.grants import RedisGrantCache, SqlAlchemyGrantRepository
+from app.repositories.grants import (
+    RedisGrantCache,
+    SqlAlchemyGrantRepository,
+    V1SqlAlchemyMentorRelationRepository,
+)
 from app.repositories.mentor_comments import SqlAlchemyMentorCommentRepository
 from app.repositories.plans import SqlAlchemyPlanRepository
 from app.repositories.profiles import (
@@ -44,7 +48,7 @@ from app.services.assessments import AssessmentService
 from app.services.auth import AuthService
 from app.services.competencies import CompetencyService
 from app.services.events import EventService
-from app.services.grants import GrantService
+from app.services.grants import GrantService, MentorRelationService
 from app.services.mentor import MentorService
 from app.services.plans import PlanService
 from app.services.profiles import ProfileService, StudentProfileService
@@ -76,6 +80,7 @@ async def configure_persistent_services(app, settings) -> None:
         else SqlAlchemyUserRepository(sessions)
     )
     events = EventService(SqlAlchemyEventRepository(sessions)) if uses_v1_schema else None
+    app.state.event_service = events
     app.state.auth_service = AuthService(
         users=users,
         audits=None if uses_v1_schema else audits,
@@ -85,6 +90,10 @@ async def configure_persistent_services(app, settings) -> None:
     if uses_v1_schema and events is not None:
         app.state.student_profile_service = StudentProfileService(
             V1SqlAlchemyProfileRepository(sessions),
+            events,
+        )
+        app.state.mentor_relation_service = MentorRelationService(
+            V1SqlAlchemyMentorRelationRepository(sessions),
             events,
         )
     profiles = SqlAlchemyProfileRepository(sessions)

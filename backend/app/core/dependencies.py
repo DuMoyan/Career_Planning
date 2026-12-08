@@ -1,11 +1,13 @@
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.core.errors import UnauthorizedError
+from app.core.errors import ForbiddenError, UnauthorizedError
 from app.core.security import (
     InvalidAccessTokenError,
     decode_access_token,
@@ -65,3 +67,28 @@ async def current_user(
         role_code=user.role.value,
         permissions=tuple(claims.get("permissions", [])),
     )
+
+
+def require_mentor_scope(
+    scope: str,
+    category: str,
+) -> Callable:
+    async def dependency(
+        student_id: int,
+        request: Request,
+        user: Annotated[CurrentUser, Depends(current_user)],
+    ) -> CurrentUser:
+        if user.role_code not in {"mentor", "counselor"} or not isinstance(user.user_id, int):
+            raise ForbiddenError("当前账号不是导师")
+        allowed = await request.app.state.mentor_relation_service.can_access(
+            user.user_id,
+            student_id,
+            scope,
+            category,
+            date.today(),
+        )
+        if not allowed:
+            raise ForbiddenError("导师关系、授权范围或有效期不满足访问要求")
+        return user
+
+    return dependency

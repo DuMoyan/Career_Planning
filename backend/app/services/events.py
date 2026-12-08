@@ -68,3 +68,6 @@ class EventService:
                 related_task_id=related_task_id,
             )
         )
+
+    async def list_recent(self, limit: int = 100) -> list[EventRecord]:
+        return await self.repository.list_recent(limit)

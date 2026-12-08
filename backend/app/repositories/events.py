@@ -43,6 +43,8 @@ class EventRepository(Protocol):
 
     async def append(self, event: EventRecord) -> EventRecord: ...
 
+    async def list_recent(self, limit: int = 100) -> list[EventRecord]: ...
+
 
 class InMemoryEventRepository:
     def __init__(self) -> None:
@@ -58,6 +60,9 @@ class InMemoryEventRepository:
         if event.dedup_key:
             self._by_dedup_key[event.dedup_key] = event
         return event
+
+    async def list_recent(self, limit: int = 100) -> list[EventRecord]:
+        return list(reversed(self.events[-limit:]))
 
 
 class SqlAlchemyEventRepository:
@@ -82,6 +87,16 @@ class SqlAlchemyEventRepository:
         await self.session.commit()
         await self.session.refresh(model)
         return self._to_record(model)
+
+    async def list_recent(self, limit: int = 100) -> list[EventRecord]:
+        models = list(
+            (
+                await self.session.scalars(
+                    select(SysEvent).order_by(SysEvent.created_at.desc()).limit(limit)
+                )
+            ).all()
+        )
+        return [self._to_record(model) for model in models]
 
     @staticmethod
     def _to_record(model: SysEvent) -> EventRecord:
