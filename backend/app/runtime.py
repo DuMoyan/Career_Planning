@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import async_scoped_session
 
 from app.agents.openai_compatible import build_planning_model
 from app.agents.planning_graph import PlanningGraph
+from app.cli.seed import seed_v1_database
 from app.core.database import create_engine, create_session_factory
 from app.core.security import hash_password
 from app.domain.access import Role
@@ -33,7 +34,6 @@ from app.repositories.plans import SqlAlchemyPlanRepository
 from app.repositories.profiles import (
     SqlAlchemyProfileRepository,
     V1SqlAlchemyProfileRepository,
-    V1StudentProfileRecord,
 )
 from app.repositories.reports import SqlAlchemyReportRepository
 from app.repositories.targets import SqlAlchemyTargetRepository
@@ -223,36 +223,7 @@ async def _seed_demo_data(session_factory) -> bool:
             lambda sync_session: inspect(sync_session.connection()).has_table("sys_user")
         )
         if uses_v1_schema:
-            users = V1SqlAlchemyUserRepository(session)
-            for user_id, identifier, role, real_name, employee_no in (
-                (1001, "20260001", Role.student, "演示学生", None),
-                (1002, "T20260001", Role.mentor, "演示导师", "T20260001"),
-                (1003, "E20260001", Role.employment_admin, "就业中心管理员", "E20260001"),
-                (1004, "admin", Role.system_admin, "系统管理员", "admin"),
-            ):
-                if await users.get_by_identifier(identifier) is None:
-                    await users.save(
-                        UserRecord(
-                            id=user_id,
-                            identifier=identifier,
-                            password_hash=hash_password("Demo!2026"),
-                            role=role,
-                            real_name=real_name,
-                            employee_no=employee_no,
-                        )
-                    )
-            profiles = V1SqlAlchemyProfileRepository(session)
-            if await profiles.get(1001) is None:
-                await profiles.save(
-                    V1StudentProfileRecord(
-                        student_id=1001,
-                        student_no="20260001",
-                        cohort_year=2026,
-                        college_code="CS",
-                        major_code="SE",
-                        grade_level="大二",
-                    )
-                )
+            await seed_v1_database(session)
             return True
 
         users = SqlAlchemyUserRepository(session)

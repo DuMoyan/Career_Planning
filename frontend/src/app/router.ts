@@ -48,8 +48,8 @@ export function createCareerRouter(history: RouterHistory = createWebHistory(), 
           { path: 'reports', component: WeeklyReportsPage },
         ],
       },
-      { path: '/mentor', component: MentorLayout, meta: { roles: ['mentor'] }, children: [{ path: '', component: MentorStudentsPage }] },
-      { path: '/admin', component: AdminLayout, meta: { roles: ['admin'] }, children: [{ path: '', name: 'admin', component: AdminOverviewPage }] },
+      { path: '/mentor', component: MentorLayout, meta: { roles: ['mentor', 'counselor'] }, children: [{ path: '', component: MentorStudentsPage }] },
+      { path: '/admin', component: AdminLayout, meta: { roles: ['admin', 'employment_admin', 'system_admin'] }, children: [{ path: '', name: 'admin', component: AdminOverviewPage }] },
     ],
   })
   router.beforeEach((to) => {

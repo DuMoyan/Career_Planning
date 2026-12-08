@@ -1,5 +1,5 @@
 from datetime import UTC, date, datetime
-from uuid import NAMESPACE_URL, uuid4, uuid5
+from uuid import uuid4
 
 from app.agents.planning_graph import PlanningGraph
 from app.core.security import hash_password
@@ -8,9 +8,18 @@ from app.repositories.ai_runs import InMemoryAIRunRepository
 from app.repositories.assessments import InMemoryAssessmentRepository
 from app.repositories.audits import InMemoryAuditRepository
 from app.repositories.competencies import InMemoryCompetencyRepository
-from app.repositories.grants import InMemoryGrantCache, InMemoryGrantRepository
+from app.repositories.events import InMemoryEventRepository
+from app.repositories.grants import (
+    InMemoryGrantCache,
+    InMemoryGrantRepository,
+    InMemoryMentorRelationRepository,
+)
 from app.repositories.plans import InMemoryPlanRepository
-from app.repositories.profiles import InMemoryProfileRepository
+from app.repositories.profiles import (
+    InMemoryProfileRepository,
+    InMemoryV1ProfileRepository,
+    V1StudentProfileRecord,
+)
 from app.repositories.reports import InMemoryReportRepository
 from app.repositories.targets import GoalRecord, InMemoryTargetRepository
 from app.repositories.tasks import InMemoryTaskRepository
@@ -23,10 +32,11 @@ from app.services.ai_runs import AIRunService
 from app.services.assessments import AssessmentService
 from app.services.auth import AuthService
 from app.services.competencies import CompetencyService
-from app.services.grants import GrantService
+from app.services.events import EventService
+from app.services.grants import GrantService, MentorRelationService
 from app.services.mentor import MentorService
 from app.services.plans import PlanService
-from app.services.profiles import ProfileService
+from app.services.profiles import ProfileService, StudentProfileService
 from app.services.reports import ReportService
 from app.services.resumes import MemoryFileStore, ResumeParser, ResumeService
 from app.services.targets import GoalService, TargetService
@@ -36,21 +46,40 @@ from app.services.tasks import TaskService
 def configure_demo_services(app, settings) -> None:
     audits = InMemoryAuditRepository()
     users = InMemoryUserRepository()
-    for identifier, role in (
-        ("demo-student", Role.student),
-        ("demo-mentor", Role.mentor),
-        ("demo-admin", Role.admin),
+    for user_id, identifier, role, real_name in (
+        (1001, "20260001", Role.student, "演示学生"),
+        (1002, "T20260001", Role.mentor, "演示导师"),
+        (1003, "E20260001", Role.employment_admin, "就业中心管理员"),
+        (1004, "admin", Role.system_admin, "系统管理员"),
     ):
         users.add(
             UserRecord(
-                uuid5(NAMESPACE_URL, f"career-planning/{identifier}"),
+                user_id,
                 identifier,
                 hash_password("Demo!2026"),
                 role,
+                real_name=real_name,
             )
         )
-    student_id = uuid5(NAMESPACE_URL, "career-planning/demo-student")
+    student_id = 1001
     app.state.auth_service = AuthService(users=users, audits=audits, settings=settings)
+    events = EventService(InMemoryEventRepository())
+    app.state.event_service = events
+    v1_profiles = InMemoryV1ProfileRepository()
+    v1_profiles.add(
+        V1StudentProfileRecord(
+            student_id=1001,
+            student_no="20260001",
+            cohort_year=2026,
+            college_code="CS",
+            major_code="SE",
+            grade_level="大二",
+        )
+    )
+    app.state.student_profile_service = StudentProfileService(v1_profiles, events)
+    app.state.mentor_relation_service = MentorRelationService(
+        InMemoryMentorRelationRepository(), events
+    )
     app.state.profile_service = ProfileService(InMemoryProfileRepository())
     grant_repo = InMemoryGrantRepository()
     app.state.grant_service = GrantService(

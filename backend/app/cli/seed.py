@@ -1,27 +1,47 @@
+import asyncio
 from dataclasses import dataclass
-from uuid import NAMESPACE_URL, UUID, uuid5
 
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings
+from app.core.database import create_engine, create_session_factory
 from app.core.security import hash_password
 from app.domain.access import Role
-from app.seed.assessments import build_demo_scales
-from app.seed.targets import build_demo_targets
+from app.models.v1.identity import SysDict, SysUser
+from app.repositories.profiles import V1SqlAlchemyProfileRepository, V1StudentProfileRecord
+from app.repositories.users import UserRecord, V1SqlAlchemyUserRepository
 
-COMPETENCIES = (
-    "professional_knowledge",
-    "programming",
-    "data_analysis",
-    "research_analysis",
-    "product_requirements",
-    "communication",
-    "teamwork",
-    "project_execution",
-    "foreign_language",
+DEMO_PASSWORD = "Demo!2026"
+
+
+@dataclass(frozen=True, slots=True)
+class DemoUserSpec:
+    user_id: int
+    identifier: str
+    role: Role
+    real_name: str
+    employee_no: str | None = None
+
+
+DEMO_USERS = (
+    DemoUserSpec(1001, "20260001", Role.student, "演示学生"),
+    DemoUserSpec(1002, "T20260001", Role.mentor, "演示导师", "T20260001"),
+    DemoUserSpec(1003, "E20260001", Role.employment_admin, "就业中心管理员", "E20260001"),
+    DemoUserSpec(1004, "admin", Role.system_admin, "系统管理员", "admin"),
+)
+
+ROLE_DICTIONARIES = (
+    ("STUDENT", "学生"),
+    ("MENTOR", "职业导师/辅导员"),
+    ("EMPLOYMENT_ADMIN", "就业中心管理员"),
+    ("SYSTEM_ADMIN", "系统管理员"),
 )
 
 
 @dataclass(frozen=True, slots=True)
 class SeedUser:
-    id: UUID
+    id: int
     identifier: str
     password_hash: str
     role: Role
@@ -30,41 +50,94 @@ class SeedUser:
 class InMemorySeedStore:
     def __init__(self) -> None:
         self.users: dict[str, SeedUser] = {}
-        self.scales = {}
-        self.competencies: dict[str, str] = {}
-        self.targets = {}
+        self.dictionaries: dict[tuple[str, str], str] = {}
 
 
 def seed_demo_data(store: InMemorySeedStore) -> dict[str, int]:
-    for identifier, role in (
-        ("demo-student", Role.student),
-        ("demo-mentor", Role.mentor),
-        ("demo-admin", Role.admin),
-    ):
-        if identifier not in store.users:
-            store.users[identifier] = SeedUser(
-                uuid5(NAMESPACE_URL, f"career-planning/{identifier}"),
-                identifier,
-                hash_password("Demo!2026"),
-                role,
+    for spec in DEMO_USERS:
+        if spec.identifier not in store.users:
+            store.users[spec.identifier] = SeedUser(
+                spec.user_id,
+                spec.identifier,
+                hash_password(DEMO_PASSWORD),
+                spec.role,
             )
-    for scale in build_demo_scales():
-        store.scales[scale.definition.id] = scale
-    for code in COMPETENCIES:
-        store.competencies[code] = code
-    for target in build_demo_targets():
-        store.targets[target.id] = target
+    for item_code, item_name in ROLE_DICTIONARIES:
+        store.dictionaries[("SYS_ROLE", item_code)] = item_name
+    return {"users": len(store.users), "dictionaries": len(store.dictionaries)}
+
+
+async def seed_v1_database(session: AsyncSession) -> dict[str, int]:
+    users = V1SqlAlchemyUserRepository(session)
+    for spec in DEMO_USERS:
+        if await users.get_by_identifier(spec.identifier) is None:
+            await users.save(
+                UserRecord(
+                    id=spec.user_id,
+                    identifier=spec.identifier,
+                    password_hash=hash_password(DEMO_PASSWORD),
+                    role=spec.role,
+                    real_name=spec.real_name,
+                    employee_no=spec.employee_no,
+                )
+            )
+
+    for sort_no, (item_code, item_name) in enumerate(ROLE_DICTIONARIES, start=1):
+        existing = await session.scalar(
+            select(SysDict).where(
+                SysDict.dict_type == "SYS_ROLE",
+                SysDict.item_code == item_code,
+                SysDict.version_no == "1.0",
+            )
+        )
+        if existing is None:
+            session.add(
+                SysDict(
+                    dict_type="SYS_ROLE",
+                    item_code=item_code,
+                    item_name=item_name,
+                    sort_no=sort_no,
+                    source_ref="内置开发种子",
+                    version_no="1.0",
+                    is_current=True,
+                )
+            )
+    await session.commit()
+
+    profiles = V1SqlAlchemyProfileRepository(session)
+    if await profiles.get(1001) is None:
+        await profiles.save(
+            V1StudentProfileRecord(
+                student_id=1001,
+                student_no="20260001",
+                cohort_year=2026,
+                college_code="CS",
+                major_code="SE",
+                grade_level="大二",
+            )
+        )
     return {
-        "users": len(store.users),
-        "scales": len(store.scales),
-        "items": sum(len(scale.items) for scale in store.scales.values()),
-        "competencies": len(store.competencies),
-        "targets": len(store.targets),
+        "users": int(await session.scalar(select(func.count()).select_from(SysUser)) or 0),
+        "dictionaries": int(
+            await session.scalar(
+                select(func.count()).select_from(SysDict).where(SysDict.dict_type == "SYS_ROLE")
+            )
+            or 0
+        ),
     }
+async def _run() -> dict[str, int]:
+    settings = Settings()
+    engine = create_engine(settings.database_url)
+    session_factory = create_session_factory(engine)
+    try:
+        async with session_factory() as session:
+            return await seed_v1_database(session)
+    finally:
+        await engine.dispose()
 
 
 def main() -> None:
-    counts = seed_demo_data(InMemorySeedStore())
+    counts = asyncio.run(_run())
     print("演示数据准备完成：" + "，".join(f"{key}={value}" for key, value in counts.items()))
 
 

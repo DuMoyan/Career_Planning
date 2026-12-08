@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { http, withSingleRefresh } from '../../app/http'
+import { api, withSingleRefresh } from '../../app/http'
 import { createCareerRouter } from '../../app/router'
 import { useSessionStore } from '../../app/session'
 import LoginPage from './LoginPage.vue'
@@ -16,11 +16,13 @@ describe('登录与会话', () => {
   })
 
   it('提交账号密码并保存会话', async () => {
-    const post = vi.spyOn(http, 'post').mockResolvedValue({
-      data: {
-        access_token: 'access-1',
-        refresh_token: 'refresh-1',
-        role: 'student',
+    const post = vi.spyOn(api, 'post').mockResolvedValue({
+      data: { data: {
+          access_token: 'access-1',
+          refresh_token: 'refresh-1',
+          role: 'student',
+          permissions: ['PROFILE_SELF_READ'],
+        },
       },
     })
     const router = createCareerRouter(createMemoryHistory(), createPinia())
@@ -39,7 +41,7 @@ describe('登录与会话', () => {
   })
 
   it('只显示通用登录错误，不泄露账号状态', async () => {
-    vi.spyOn(http, 'post').mockRejectedValue(new Error('locked_until=2026-11-04'))
+    vi.spyOn(api, 'post').mockRejectedValue(new Error('locked_until=2026-11-04'))
     const pinia = createPinia()
     const router = createCareerRouter(createMemoryHistory(), pinia)
     const wrapper = mount(LoginPage, { global: { plugins: [pinia, router] } })
@@ -70,14 +72,16 @@ describe('登录与会话', () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     const session = useSessionStore(pinia)
-    session.applyTokens({ access_token: 'a', refresh_token: 'r', role: 'student' })
+    session.applyTokens({
+      access_token: 'a', refresh_token: 'r', role: 'student', permissions: [],
+    })
     const router = createCareerRouter(createMemoryHistory(), pinia)
 
     await router.push('/admin')
     await router.isReady()
     expect(router.currentRoute.value.name).toBe('forbidden')
 
-    vi.spyOn(http, 'post').mockResolvedValue({ data: undefined })
+    vi.spyOn(api, 'post').mockResolvedValue({ data: { data: null } })
     await session.logout()
     expect(session.accessToken).toBeNull()
     expect(localStorage.getItem('career.access_token')).toBeNull()
