@@ -1,10 +1,11 @@
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
 
-from app.api.v1.router import api_router
+from app.api.router import api_router as new_api_router
+from app.api.v1.router import api_router as legacy_api_router
 from app.bootstrap import configure_demo_services
 from app.core.config import Settings
-from app.core.errors import DomainError
+from app.core.errors import install_error_handlers
+from app.core.trace import install_trace_middleware
 from app.runtime import persistent_lifespan
 
 
@@ -17,7 +18,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.settings = resolved_settings
     if resolved_settings.app_env != "production":
         configure_demo_services(application, application.state.settings)
-    application.include_router(api_router, prefix="/api/v1")
+    application.include_router(new_api_router, prefix="/api")
+    application.include_router(legacy_api_router, prefix="/api/v1")
 
     @application.middleware("http")
     async def close_request_session(request: Request, call_next):
@@ -32,11 +34,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if scope is not None and token is not None:
                 scope.reset(token)
 
-    @application.exception_handler(DomainError)
-    async def handle_domain_error(_request: Request, error: DomainError) -> JSONResponse:
-        return JSONResponse(
-            status_code=error.status_code,
-            content={"error": {"code": error.code, "message": error.message}},
-        )
+    install_trace_middleware(application)
+    install_error_handlers(application)
 
     return application
